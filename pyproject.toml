@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "asense"
+version = "0.1.0"
+description = "Python SDK and CLI for the Asense v2 data API"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+authors = [{ name = "Semitronica" }]
+dependencies = [
+    "requests>=2.28",
+    "pandas>=1.5",
+]
+
+[project.optional-dependencies]
+polars = ["polars>=0.20"]
+test = ["pytest>=7", "responses>=0.23"]
+
+[project.scripts]
+asense = "asense.cli:main"
+
+[project.urls]
+Homepage = "https://asense.semitronica.pt"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/asense"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
