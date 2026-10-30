@@ -1,0 +1,9 @@
+{
+ "params": {
+  "table_name": "acc"
+ },
+ "status": 400,
+ "body": {
+  "error": "Missing required parameters"
+ }
+}

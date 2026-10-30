@@ -1,0 +1,12 @@
+{
+ "params": {
+  "table_name": "acc",
+  "id": "ASENSE00000005",
+  "start_time": "abc",
+  "end_time": "1761836400000"
+ },
+ "status": 400,
+ "body": {
+  "error": "Invalid time parameters"
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "params": {
+  "table_name": "data",
+  "id": "ASENSE00000005",
+  "start_time": "1761822000000",
+  "end_time": "1761836400000",
+  "timestamps_only": "true"
+ },
+ "status": 200,
+ "body": {
+  "timestamps": [
+   1761822000000,
+   1761825600000,
+   1761829200000
+  ],
+  "count": 3
+ }
+}

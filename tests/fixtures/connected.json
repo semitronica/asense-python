@@ -1,0 +1,31 @@
+{
+ "params": {
+  "table_name": "connected",
+  "id": "ASENSE00000005",
+  "start_time": "1761822000000",
+  "end_time": "1761836400000"
+ },
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "id": "ASENSE00000005",
+    "time": 1761822000000,
+    "isConnected": true,
+    "datetime": "2025-10-30T11:00:00Z"
+   },
+   {
+    "id": "ASENSE00000005",
+    "time": 1761822600000,
+    "isConnected": false,
+    "datetime": "2025-10-30T11:10:00Z"
+   },
+   {
+    "id": "ASENSE00000005",
+    "time": 1761823200000,
+    "isConnected": true,
+    "datetime": "2025-10-30T11:20:00Z"
+   }
+  ]
+ }
+}

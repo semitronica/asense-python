@@ -1,0 +1,13 @@
+{
+ "params": {
+  "table_name": "acc",
+  "id": "ASENSE00000005",
+  "start_time": "1761822000000",
+  "end_time": "1761836400000",
+  "ascending": "false"
+ },
+ "status": 400,
+ "body": {
+  "error": "'ascending=false' is supported for 'data', 'env' and 'connected' tables only."
+ }
+}
