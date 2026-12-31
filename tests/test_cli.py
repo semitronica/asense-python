@@ -64,3 +64,61 @@ def test_missing_key(capsys, monkeypatch):
     monkeypatch.delenv("ASENSE_API_KEY", raising=False)
     assert main(["get", "env", "ASENSE00000005", "--start", "0", "--end", "1"]) == 1
     assert "API key" in capsys.readouterr().err
+
+
+# -- asense mcp ---------------------------------------------------------------
+
+
+def test_mcp_in_help(capsys):
+    with pytest.raises(SystemExit):
+        main(["mcp", "--help"])
+    out = capsys.readouterr().out
+    assert "--device" in out and "--max-rows" in out and "--max-pages" in out
+
+
+def test_mcp_needs_an_api_key(capsys, monkeypatch):
+    pytest.importorskip("mcp")
+    monkeypatch.delenv("ASENSE_API_KEY", raising=False)
+    assert main(["mcp"]) == 1
+    assert "no API key" in capsys.readouterr().err
+
+
+def test_mcp_rejects_bad_limits(capsys, monkeypatch):
+    pytest.importorskip("mcp")
+    monkeypatch.setenv("ASENSE_API_KEY", FAKE_KEY)
+    assert main(["mcp", "--max-rows", "0"]) == 1
+    assert "--max-rows" in capsys.readouterr().err
+
+
+def test_mcp_old_python_message(capsys, monkeypatch):
+    import sys
+
+    monkeypatch.setattr(sys, "version_info", (3, 9, 0))
+    assert main(["--api-key", FAKE_KEY, "mcp"]) == 1
+    assert "Python 3.11" in capsys.readouterr().err
+
+
+def test_mcp_missing_package_message(capsys, monkeypatch):
+    import sys
+
+    import asense
+
+    if sys.version_info < (3, 11):
+        pytest.skip("covered by the old-Python test")
+    monkeypatch.delattr(asense, "mcp_server", raising=False)
+    monkeypatch.setitem(sys.modules, "asense.mcp_server", None)  # makes the import raise ImportError
+    assert main(["--api-key", FAKE_KEY, "mcp"]) == 1
+    assert "pip install 'asense[mcp]'" in capsys.readouterr().err
+
+
+def test_mcp_passes_devices_and_limits(monkeypatch):
+    pytest.importorskip("mcp")
+    from asense import mcp_server
+
+    seen = {}
+    monkeypatch.setattr(mcp_server, "run", lambda client, devices, **kw: seen.update(devices=devices, **kw))
+    monkeypatch.setenv("ASENSE_DEVICES", "ENVDEV1, ENVDEV2")
+    assert main(["--api-key", FAKE_KEY, "mcp", "--device", "A", "--device", "B", "--max-rows", "7", "--max-pages", "3"]) == 0
+    assert seen == {"devices": ["A", "B"], "max_rows": 7, "max_pages": 3}
+    assert main(["--api-key", FAKE_KEY, "mcp"]) == 0
+    assert seen["devices"] == ["ENVDEV1", "ENVDEV2"]
