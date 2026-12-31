@@ -8,18 +8,23 @@ Examples::
     asense get env ASENSE00000005 --start 2025-10-01 --end 2025-10-02 --raw
     asense timestamps data ASENSE00000005 --start 2025-10-01 --end 2025-11-01
     asense tables
+    asense --api-key ... mcp --device ASENSE00000005      # MCP server on stdio
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from typing import List, Optional
 
 from . import __version__
 from .client import API_KEY_ENV, OUTPUT_FORMATS, TABLES, Client
 from .errors import AsenseError
+from .mcp_core import DEFAULT_MAX_PAGES, DEFAULT_MAX_ROWS, MAX_ROWS_LIMIT, parse_devices
+
+DEVICES_ENV = "ASENSE_DEVICES"
 
 
 def _bool(text: str) -> bool:
@@ -72,6 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--limit", type=int)
 
     sub.add_parser("tables", help="list the tables")
+
+    m = sub.add_parser("mcp", help="run an MCP server over stdio (needs: pip install 'asense[mcp]')")
+    m.add_argument("--device", action="append", metavar="ID",
+                   help=f"only answer for this device; repeatable (default: ${DEVICES_ENV}, comma or space separated)")
+    m.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS,
+                   help=f"most rows one query_table call returns (default {DEFAULT_MAX_ROWS})")
+    m.add_argument("--max-pages", type=int, default=DEFAULT_MAX_PAGES,
+                   help=f"most API pages one query_table call fetches (default {DEFAULT_MAX_PAGES})")
     return parser
 
 
@@ -105,6 +118,30 @@ def _write_frame(df, args, out) -> None:
         df.to_csv(out, index=False)
 
 
+def _run_mcp(args, client: Client) -> int:
+    """Serve MCP on stdio. stdout is the protocol, so every message here goes to stderr."""
+    if sys.version_info < (3, 11):
+        print("asense: error: 'asense mcp' needs Python 3.11 or newer and the extra: "
+              "pip install 'asense[mcp]'", file=sys.stderr)
+        return 1
+    try:
+        from . import mcp_server
+    except ImportError as exc:
+        print(f"asense: error: the MCP package is not installed ({exc}); run: pip install 'asense[mcp]'",
+              file=sys.stderr)
+        return 1
+    if not client.api_key:
+        print(f"asense: error: no API key: pass --api-key or set {API_KEY_ENV}", file=sys.stderr)
+        return 1
+    if not 1 <= args.max_rows <= MAX_ROWS_LIMIT or args.max_pages < 1:
+        print(f"asense: error: --max-rows must be 1 to {MAX_ROWS_LIMIT} and --max-pages at least 1",
+              file=sys.stderr)
+        return 1
+    devices = parse_devices(args.device, os.environ.get(DEVICES_ENV))
+    mcp_server.run(client, devices, max_rows=args.max_rows, max_pages=args.max_pages)
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     out = sys.stdout
@@ -114,6 +151,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     client = Client(args.api_key, base_url=args.base_url, timeout=args.timeout)
+    if args.command == "mcp":
+        return _run_mcp(args, client)
     try:
         if args.command == "get":
             opts = _options(args)

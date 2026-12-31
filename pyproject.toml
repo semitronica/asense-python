@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 polars = ["polars>=0.20"]
+mcp = ["mcp>=2.4,<3; python_version >= '3.11'"]
 test = ["pytest>=7", "responses>=0.23"]
 
 [project.scripts]
