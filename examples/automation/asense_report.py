@@ -118,7 +118,7 @@ def build_report(summaries: Sequence[DeviceSummary], start: datetime, end: datet
     silent = [s for s in summaries if s.silent]
     window = f"{start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M} UTC"
     flag = f" - {len(silent)} silent" if silent else ""
-    subject = f"Asense report {end:%Y-%m-%d}: {len(summaries)} devices{flag}"
+    subject = f"Asense report {end:%Y-%m-%d}: {len(summaries)} device{'' if len(summaries) == 1 else 's'}{flag}"
 
     lines = [f"Asense report for {window}", ""]
     rows = []
