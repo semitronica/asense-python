@@ -1,0 +1,36 @@
+# Copy to .github/workflows/asense-daily-report.yml in your own repository, and
+# copy asense_report.py to scripts/asense_report.py in the same repository.
+#
+# Settings: Repository > Settings > Secrets and variables > Actions
+#   Secrets:   ASENSE_API_KEY, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_FROM, MAIL_TO
+#   Variables: ASENSE_DEVICES (ASENSE00000005,ASENSE00000006)
+name: Asense daily report
+
+on:
+  schedule:
+    - cron: "5 6 * * *"      # every day at 06:05 UTC; GitHub may start it a few minutes late
+  workflow_dispatch:          # lets you run it from the Actions tab to test
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install "git+https://github.com/semitronica/asense-python.git"
+      - run: python scripts/asense_report.py --fail-on-silent
+        env:
+          ASENSE_API_KEY: ${{ secrets.ASENSE_API_KEY }}
+          ASENSE_DEVICES: ${{ vars.ASENSE_DEVICES }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}

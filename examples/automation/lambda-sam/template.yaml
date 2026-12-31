@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Daily Asense report by email, in your own AWS account.
+
+# 1. Create the secret (never put keys in this file):
+#    aws secretsmanager create-secret --name asense-report \
+#      --secret-string '{"ASENSE_API_KEY":"...","SMTP_USER":"...","SMTP_PASSWORD":"..."}'
+# 2. From examples/automation:  sam build -t lambda-sam/template.yaml  &&  sam deploy --guided
+# 3. Test:  aws lambda invoke --function-name <name from the stack outputs> /dev/stdout
+
+Parameters:
+  SecretArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret from step 1
+  Devices:
+    Type: String
+    Description: Comma-separated device ids, for example ASENSE00000005,ASENSE00000006
+  SmtpHost:
+    Type: String
+  SmtpPort:
+    Type: String
+    Default: "587"
+  MailFrom:
+    Type: String
+  MailTo:
+    Type: String
+  Schedule:
+    Type: String
+    Default: cron(5 6 * * ? *)
+    Description: EventBridge schedule, in UTC
+
+Resources:
+  ReportFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      DockerContext: ..
+      Dockerfile: lambda-sam/Dockerfile
+    Properties:
+      PackageType: Image
+      Architectures: [x86_64]
+      Timeout: 120
+      MemorySize: 512
+      Environment:
+        Variables:
+          SECRET_ARN: !Ref SecretArn
+          ASENSE_DEVICES: !Ref Devices
+          SMTP_HOST: !Ref SmtpHost
+          SMTP_PORT: !Ref SmtpPort
+          MAIL_FROM: !Ref MailFrom
+          MAIL_TO: !Ref MailTo
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref SecretArn
+      Events:
+        Daily:
+          Type: Schedule
+          Properties:
+            Schedule: !Ref Schedule
+
+Outputs:
+  FunctionName:
+    Value: !Ref ReportFunction
