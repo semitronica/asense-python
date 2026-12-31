@@ -74,7 +74,7 @@ def test_api_error_is_reported_not_raised():
 def test_report_text_and_html_escape():
     s = report.DeviceSummary(device="<b>x</b>", records=1, last_record=LAST_DT)
     subject, text, page = report.build_report([s], LAST_DT - timedelta(hours=24), LAST_DT)
-    assert "1 device:" in subject and "silent" not in subject
+    assert subject.endswith("1 device") and "silent" not in subject
     assert "<b>x</b>" not in page and "&lt;b&gt;" in page
 
 
