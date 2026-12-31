@@ -9,12 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.9", "3.12"]
+        python-version: ["3.9", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e '.[polars,test]'
+      - run: pip install -e '.[polars,mcp,test]'
       - run: pytest -q
       - run: asense --help
+      - run: asense mcp --help
+      - run: python scripts/smoke_mcp.py
+        if: matrix.python-version != '3.9'

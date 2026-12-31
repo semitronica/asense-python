@@ -1,6 +1,6 @@
 # asense
 
-Python SDK and command-line tool for the Asense v2 data API
+Python SDK, command-line tool and MCP server for the Asense v2 data API
 (`GET https://api.semitronica.pt/asense/v2/`). It returns pandas DataFrames,
 or Polars DataFrames if you ask for them, and follows the API's pagination
 for you.
@@ -10,6 +10,7 @@ for you.
 ```bash
 pip install asense            # pandas
 pip install 'asense[polars]'  # adds Polars
+pip install 'asense[mcp]'     # adds the MCP server (Python 3.11+)
 ```
 
 ## Quickstart
@@ -97,6 +98,17 @@ Every error derives from `asense.AsenseError`:
   with `status_code`, `message` and `body`.
 - `TransportError`: no HTTP answer (network, DNS, timeout).
 
+## Device list (API v3 only)
+
+```python
+Client(base_url="https://<your v3 host>/").devices()
+# [{"id": "ASENSE00000005", "type": "structural"}, {"id": "...", "type": "environmental"}]
+```
+
+`Client.devices()` calls `GET {base_url}/devices`. The v2 API has no device
+list, so on the v2 production URL it raises `ValidationError` without sending
+a request. v3 is not open to customers yet.
+
 ## Command line
 
 ```bash
@@ -113,17 +125,75 @@ asense --help
 The key comes from `--api-key` or `ASENSE_API_KEY`. `-o file.parquet` needs
 `pyarrow` installed.
 
+## MCP server (`asense mcp`)
+
+`asense mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io)
+server over **stdio**, so an AI assistant can read your Asense data. It needs
+Python 3.11+ and the `mcp` extra. Until `asense` is on PyPI, install from GitHub:
+
+```bash
+pip install 'asense[mcp]'
+pip install "asense[mcp] @ git+https://github.com/semitronica/asense-python.git"
+```
+
+```bash
+asense [--api-key K] [--base-url U] [--timeout S] mcp [--device ID ...] [--max-rows N] [--max-pages N]
+```
+
+Client configuration (for example Claude Desktop's `claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "asense": {
+      "command": "asense",
+      "args": ["mcp", "--device", "ASENSE00000005"],
+      "env": { "ASENSE_API_KEY": "..." }
+    }
+  }
+}
+```
+
+- **Key:** `--api-key` or `ASENSE_API_KEY`. It is sent only to the Asense API
+  and never appears in tool results or error messages.
+- **Devices:** repeat `--device`, or set `ASENSE_DEVICES` (comma or space
+  separated; `--device` wins when both are given). When devices are
+  configured, every tool refuses any other device. A v2 key may be able to read
+  more devices than you want an assistant to see, so set this.
+- **Limits:** `--max-rows` (default 500, at most 5000) caps the rows one
+  `query_table` call lists. `--max-pages` (default 20) caps the API pages it fetches.
+- stdout carries the protocol; logs go to stderr.
+
+All four tools are read-only.
+
+| Tool | What it does |
+|---|---|
+| `list_devices()` | The configured devices. With none configured and a v3 `--base-url`, the v3 device list. On v2 with none configured it returns an error asking you to set `--device`. |
+| `query_table(table, device_id, start, end, newest_first=False, max_rows=100)` | Reads one table over a window. Returns a summary (min, max, mean, std, and when the min and max occurred) over all fetched rows, the first `max_rows` rows in columns, constant columns once, and units. If `complete` is false, continue from `resume_from`. |
+| `latest_summary(device_id, table="auto", within_days=30)` | Newest `data` or `env` record (`auto` tries `data`, then `env`) and its age. |
+| `describe_table(table)` | What a table holds, and each field's unit and meaning, from the Asense data-model docs. |
+
+`start` and `end` accept ISO 8601 (UTC if no zone), epoch milliseconds, `now`,
+or relative times such as `-30m`, `-24h`, `-7d`, `-2w`. `newest_first` works
+for `data`, `env` and `connected`. Floats are rounded to 7 significant digits.
+
 ## Development
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e '.[polars,test]'
+.venv/bin/pip install -e '.[polars,mcp,test]'   # drop mcp on Python < 3.11
 .venv/bin/pytest
+.venv/bin/python scripts/smoke_mcp.py          # real stdio run of `asense mcp` (Python 3.11+)
 ```
 
 The tests never call the network. `tests/fixtures/*.json` were recorded by
 running the API's own code offline over synthetic packets
 (`scripts/record_fixtures.py`, which needs a local copy of the API source).
+Four fixtures are hand-built in the same format and marked `"handbuilt": true`:
+`devices_v3` (the offline API source is v2 only) and `data_latest`,
+`env_latest`, `data_latest_empty` (the `latest_summary` query, with a fixed clock).
+The MCP tests call the server in memory with the `mcp` client (`tests/test_mcp_server.py`);
+the logic that needs no `mcp` package is in `tests/test_mcp_core.py`.
 
 ## Licence
 
