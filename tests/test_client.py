@@ -5,6 +5,7 @@ import requests
 import responses
 
 from asense import (
+    AsenseError,
     AuthenticationError,
     BadRequestError,
     Client,
@@ -143,3 +144,45 @@ def test_env_vars(monkeypatch):
     monkeypatch.setenv("ASENSE_BASE_URL", "https://example.test/")
     c = Client()
     assert c.api_key == "k" and c.base_url == "https://example.test/"
+
+
+# -- Client.devices (API v3 only) -------------------------------------------
+
+V3_URL = "https://v3.example.invalid/asense/v3/"
+
+
+def test_devices_v3(rsps):
+    rec = load("devices_v3")
+    rsps.add(responses.GET, "https://v3.example.invalid/asense/v3/devices", json=rec["body"],
+             match=[responses.matchers.header_matcher({"x-api-key": FAKE_KEY})])
+    devices = Client(FAKE_KEY, base_url=V3_URL).devices()
+    assert [d["id"] for d in devices] == ["ASENSE00000005", "ASENSE00000007", "ASENSE00000009"]
+    assert {d["type"] for d in devices} == {"structural", "environmental", "unknown"}
+
+
+@pytest.mark.parametrize("url", [DEFAULT_BASE_URL, DEFAULT_BASE_URL.rstrip("/")])
+def test_devices_refuses_v2_production_without_request(rsps, url):
+    # `rsps` has no registered response: any request would fail the test.
+    with pytest.raises(ValidationError, match="no device list"):
+        Client(FAKE_KEY, base_url=url).devices()
+    assert len(rsps.calls) == 0
+
+
+def test_devices_default_url_is_v2(rsps, monkeypatch):
+    monkeypatch.delenv("ASENSE_BASE_URL", raising=False)
+    with pytest.raises(ValidationError):
+        Client(FAKE_KEY).devices()
+    assert len(rsps.calls) == 0
+
+
+def test_devices_auth_error(rsps):
+    rsps.add(responses.GET, "https://v3.example.invalid/asense/v3/devices", status=401,
+             json={"message": "Unauthorized"})
+    with pytest.raises(AuthenticationError):
+        Client(FAKE_KEY, base_url=V3_URL).devices()
+
+
+def test_devices_bad_body(rsps):
+    rsps.add(responses.GET, "https://v3.example.invalid/asense/v3/devices", json={"nope": 1})
+    with pytest.raises(AsenseError):
+        Client(FAKE_KEY, base_url=V3_URL).devices()

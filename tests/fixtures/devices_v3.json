@@ -1,0 +1,22 @@
+{
+ "handbuilt": true,
+ "note": "Hand-built, not recorded: the offline API source used by scripts/record_fixtures.py (asense_api_local @ edb81d2) is v2 only and has no /devices route. Shape follows asense-landing content/docs/openapi/asense-v3.yaml. Device ids are synthetic.",
+ "params": {},
+ "status": 200,
+ "body": {
+  "devices": [
+   {
+    "id": "ASENSE00000005",
+    "type": "structural"
+   },
+   {
+    "id": "ASENSE00000007",
+    "type": "environmental"
+   },
+   {
+    "id": "ASENSE00000009",
+    "type": "unknown"
+   }
+  ]
+ }
+}

@@ -65,6 +65,11 @@ def to_epoch_ms(value: TimeLike) -> int:
     raise ValidationError(f"not a time: {value!r}")
 
 
+def is_v2_production_url(url: str) -> bool:
+    """True when ``url`` is the v2 production URL (ignoring a trailing slash)."""
+    return url.rstrip("/") == DEFAULT_BASE_URL.rstrip("/")
+
+
 def _flag(value: Optional[bool]) -> Optional[str]:
     if value is None:
         return None
@@ -96,8 +101,11 @@ class Client:
 
     # -- low level ---------------------------------------------------------
 
-    def request(self, params: Dict[str, Any]) -> Dict[str, Any]:
-        """Send one ``GET`` with the given query parameters and return the JSON body."""
+    def request(self, params: Dict[str, Any], url: Optional[str] = None) -> Dict[str, Any]:
+        """Send one ``GET`` with the given query parameters and return the JSON body.
+
+        ``url`` defaults to the client's base URL.
+        """
         if not self.api_key:
             raise ValidationError(
                 f"no API key: pass api_key=... or set the {API_KEY_ENV} environment variable"
@@ -105,7 +113,7 @@ class Client:
         query = {k: v for k, v in params.items() if v is not None}
         try:
             resp = self.session.get(
-                self.base_url,
+                url or self.base_url,
                 params=query,
                 headers={"x-api-key": self.api_key, "Accept": "application/json"},
                 timeout=self.timeout,
@@ -190,6 +198,25 @@ class Client:
         if extra:
             params.update(extra)
         return params
+
+    def devices(self) -> List[Dict[str, Any]]:
+        """List the devices the key can read: ``GET {base_url}/devices`` (API v3 only).
+
+        Returns ``[{"id": ..., "type": "structural" | "environmental" | "unknown"}, ...]``.
+        The v2 API has no device list, so a client that points at the v2
+        production URL raises :class:`ValidationError` without sending a request.
+        """
+        base = self.base_url.rstrip("/")
+        if is_v2_production_url(base):
+            raise ValidationError(
+                "the v2 API has no device list; Client.devices() needs an API v3 base_url "
+                "(base_url=... or ASENSE_BASE_URL)"
+            )
+        body = self.request({}, url=f"{base}/devices")
+        devices = body.get("devices")
+        if not isinstance(devices, list):
+            raise error_for_status(200, "response has no 'devices' list", body)
+        return devices
 
     # -- one page and many pages ------------------------------------------
 
