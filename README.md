@@ -113,6 +113,10 @@ asense --help
 The key comes from `--api-key` or `ASENSE_API_KEY`. `-o file.parquet` needs
 `pyarrow` installed.
 
+## Scheduled reports
+
+`examples/automation/` has ready-made jobs for your own account that email a daily report: a GitHub Actions workflow, a cron script, an AWS Lambda (SAM) template and a Docker image. See its README.
+
 ## Development
 
 ```bash

@@ -130,3 +130,32 @@ def test_send_email_starttls(monkeypatch):
 def test_send_email_needs_settings():
     with pytest.raises(SystemExit):
         report.send_email("S", "t", "<p>t</p>", {})
+
+
+def _handler():
+    p = ROOT / "examples" / "automation" / "lambda-sam" / "handler.py"
+    sp = importlib.util.spec_from_file_location("lambda_handler_mod", p)
+    mod = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(mod)
+    return mod
+
+
+def test_lambda_handler_reads_secret_and_fails_on_silent(monkeypatch):
+    mod = _handler()
+    seen = {}
+
+    class Secrets:
+        def get_secret_value(self, SecretId):
+            seen["arn"] = SecretId
+            return {"SecretString": json.dumps({"ASENSE_API_KEY": "k", "SMTP_PASSWORD": "p"})}
+
+    def fake_run(env, **kw):
+        seen["env"], seen["kw"] = env, kw
+        return 3
+
+    monkeypatch.setattr(mod.asense_report, "run", fake_run)
+    monkeypatch.setenv("SECRET_ARN", "arn:aws:secretsmanager:eu-west-1:1:secret:x")
+    with pytest.raises(RuntimeError):
+        mod.lambda_handler({}, None, secrets_client=Secrets())
+    assert seen["env"]["ASENSE_API_KEY"] == "k" and seen["kw"] == {"fail_on_silent": True}
+    assert seen["arn"].endswith(":x")
