@@ -121,6 +121,7 @@ def test_units_for_uses_the_docs():
         "pm2_5_ug/m3": "µg/m³", "bat_mv": "mV", "spl_avg_dba": "dB(A)"}
     assert units_for("acc", ["acc_x", "scale"]) == {"acc_x": "g", "scale": "g"}
     assert units_for("gyr", ["scale"]) == {"scale": "°/s"}
+    assert units_for("data", ["time"]) == {}  # time is shown as ISO 8601
     assert units_for("fft", ["freq", "fft_x"]) == {"freq": "Hz", "fft_x": "g"}
 
 

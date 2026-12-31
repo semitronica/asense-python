@@ -187,6 +187,7 @@ def summarize(rows: List[Dict[str, Any]], columns: Sequence[str]) -> Dict[str, D
 def units_for(table: str, columns: Iterable[str]) -> Dict[str, str]:
     """Units, from the data-model docs, for the given columns that have one."""
     known = field_units(table)
+    known.pop("time", None)  # results show time as ISO 8601, not milliseconds
     known.setdefault("freq", "Hz")
     out = {c: known[c] for c in columns if c in known}
     for c in columns:
